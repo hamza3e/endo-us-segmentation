@@ -15,7 +15,9 @@ Three ways to outline a lesion are compared on the same patients:
 - **C.** MedSAM2, a model that needs no training on this data: a person draws one box around each lesion and it
   outlines the lesion inside the box.
 
-A review page lets a clinician accept, reject or flag each outline without uploading any image.
+A review page ([tool/review.html](tool/review.html)) lets a clinician accept, reject or flag each outline. It opens
+images from a local folder and cannot send anything over the network, so images stay on the hospital computer.
+`eus.agreement` turns two readers' outlines or decisions into agreement numbers (Dice, HD95, STAPLE, kappa).
 
 ## What the data checks found
 Before any model was trained, `eus.checks` read every image and annotation (`results/data_checks.md`):

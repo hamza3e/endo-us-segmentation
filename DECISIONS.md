@@ -84,3 +84,16 @@ model errors against caliper presence is possible follow-up work.
 
 ## D13. Protocol v1 frozen (11 Dec 2026)
 sha256 12d04935... Frozen after the data checks and splits, before any full training or scoring.
+
+## D14. Review tool (11 Dec 2026)
+- Proposed by the author: a page where a clinician accepts, corrects or flags each model outline, with an audit
+  log and reader-agreement numbers; images never uploaded (pattern of the author's earlier pathology review tools).
+- Built (AI): `tool/review.html`, one file, no server, Content-Security-Policy `default-src 'none'` so the page cannot
+  make network requests. Decisions: accept, needs edit, reject, uncertain, with a note; reader name required; undo;
+  change log with UTC times; sha256 of each image and mask stored with each decision, so a saved review cannot be
+  applied to changed files; autosave in the browser; JSON export and resume.
+- Not built: drawing corrections inside the page. "Needs edit" marks the case; editing stays in the annotation tool.
+- Checked: `tests/browser/check_review_tool.py` in headless Chromium on five training images: decisions and undo
+  recorded, reference outline drawn, reader name enforced, zero network requests.
+- `eus.agreement`: Dice and HD95 between any two outline sets, binary STAPLE for three or more, and Cohen's kappa
+  between two readers' decisions. Unit-tested on synthetic masks; no real second reader exists for this data.

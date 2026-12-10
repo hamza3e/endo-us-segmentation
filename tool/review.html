@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outline review</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#d8dde3; --accent:#1f4e79; --ok:#2e7d32; --warn:#b26a00; --bad:#b3261e; --unc:#6a4c93; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--ink); background:#f6f7f9; }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; background:#fff; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  main { display:grid; grid-template-columns:260px 1fr 300px; height:calc(100vh - 56px); }
+  aside, section { overflow:auto; }
+  #list { border-right:1px solid var(--line); background:#fff; }
+  #list button { display:flex; justify-content:space-between; width:100%; padding:6px 12px; border:0; border-bottom:1px solid #eef0f3; background:none; text-align:left; cursor:pointer; font:inherit; }
+  #list button.active { background:#e8f0f8; }
+  .pill { font-size:11px; padding:1px 6px; border-radius:8px; color:#fff; background:var(--muted); }
+  .pill.accepted { background:var(--ok); } .pill.needs_edit { background:var(--warn); } .pill.rejected { background:var(--bad); } .pill.uncertain { background:var(--unc); }
+  #view { display:flex; align-items:center; justify-content:center; background:#111; position:relative; }
+  #stage { position:relative; max-width:100%; max-height:100%; }
+  #stage canvas { display:block; max-width:100%; max-height:calc(100vh - 80px); }
+  #overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #panel { border-left:1px solid var(--line); background:#fff; padding:12px 16px; }
+  #panel h2 { font-size:15px; margin:4px 0 8px; }
+  .decisions { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:8px 0; }
+  .decisions button { padding:8px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font:inherit; }
+  .decisions button.on { color:#fff; }
+  .decisions button[data-s=accepted].on { background:var(--ok); } .decisions button[data-s=needs_edit].on { background:var(--warn); }
+  .decisions button[data-s=rejected].on { background:var(--bad); } .decisions button[data-s=uncertain].on { background:var(--unc); }
+  textarea, input[type=text] { width:100%; font:inherit; padding:6px; border:1px solid var(--line); border-radius:6px; }
+  .muted { color:var(--muted); font-size:12px; }
+  .legend span { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:middle; }
+  #log { font:11px/1.35 ui-monospace, Menlo, monospace; white-space:pre-wrap; max-height:180px; overflow:auto; background:#f6f7f9; padding:6px; border-radius:6px; }
+  .empty { color:#ccc; padding:40px; text-align:center; max-width:520px; }
+  label.btn, button.btn { display:inline-block; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font:inherit; }
+  label.btn input { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Outline review</h1>
+  <label class="btn">Open folder<input id="folder" type="file" multiple webkitdirectory></label>
+  <label class="btn">Resume from JSON<input id="resume" type="file" accept=".json"></label>
+  <button class="btn" id="export" disabled>Save decisions (JSON)</button>
+  <input id="reader" type="text" placeholder="Reader name or initials" style="width:200px">
+  <select id="filter" class="btn"><option value="all">All</option><option value="pending">Pending</option><option value="uncertain">Uncertain</option><option value="needs_edit">Needs edit</option></select>
+  <span id="progress" class="muted"></span>
+</header>
+<main>
+  <aside id="list"></aside>
+  <section id="view"><div class="empty" id="empty">Open a folder with <b>images/</b> (JPG or PNG), <b>model/</b> (mask PNGs with the same names) and, if you want to compare, <b>reference/</b>. Nothing leaves this computer: the page has no server and blocks all network requests.</div>
+    <div id="stage" hidden><canvas id="img"></canvas><canvas id="overlay"></canvas></div></section>
+  <aside id="panel">
+    <h2 id="title">No image</h2>
+    <div class="legend muted"><span style="background:#ff2828"></span>model outline &nbsp; <span style="background:#00e000"></span>reference outline</div>
+    <p class="muted"><label><input type="checkbox" id="showModel" checked> model (M)</label> &nbsp; <label><input type="checkbox" id="showRef"> reference (R)</label></p>
+    <div class="decisions">
+      <button data-s="accepted">Accept (1)</button><button data-s="needs_edit">Needs edit (2)</button>
+      <button data-s="rejected">Reject (3)</button><button data-s="uncertain">Uncertain (4)</button>
+    </div>
+    <textarea id="note" rows="3" placeholder="Note (optional)"></textarea>
+    <p class="muted">Keys: 1-4 decide and go to the next image, arrows move, M/R toggle outlines, Z undoes the last decision.</p>
+    <p class="muted" id="hash"></p>
+    <h2>Change log</h2>
+    <div id="log"></div>
+  </aside>
+</main>
+<script>
+'use strict';
+const STATUSES = ['pending', 'accepted', 'needs_edit', 'rejected', 'uncertain'];
+const TOOL_VERSION = 'outline-review 0.1';
+const st = { items: [], byId: new Map(), cur: -1, audit: [], undo: [] };
+const $ = id => document.getElementById(id);
+
+async function sha256(file) {
+  const buf = await file.arrayBuffer();
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const stem = name => name.replace(/\.[^.]+$/, '');
+
+async function openFolder(files) {
+  const groups = { images: new Map(), model: new Map(), reference: new Map() };
+  for (const f of files) {
+    const parts = f.webkitRelativePath.split('/');
+    const sub = parts[parts.length - 2];
+    if (groups[sub] && /\.(jpe?g|png)$/i.test(f.name)) groups[sub].set(stem(f.name), f);
+  }
+  if (!groups.images.size || !groups.model.size) { alert('The folder needs images/ and model/ subfolders.'); return; }
+  const missing = [...groups.images.keys()].filter(k => !groups.model.has(k));
+  if (missing.length) { alert(`No model mask for ${missing.length} image(s), e.g. ${missing[0]}. They are left out.`); }
+  st.items = []; st.byId.clear(); st.audit = []; st.undo = [];
+  for (const id of [...groups.images.keys()].sort()) {
+    if (!groups.model.has(id)) continue;
+    const it = { image_id: id, image: groups.images.get(id), model: groups.model.get(id), reference: groups.reference.get(id) || null,
+                 status: 'pending', note: '', image_sha256: null, model_sha256: null };
+    st.items.push(it); st.byId.set(id, it);
+  }
+  for (const it of st.items) { it.image_sha256 = await sha256(it.image); it.model_sha256 = await sha256(it.model); }
+  restoreAutosave();
+  $('export').disabled = false; $('empty').hidden = true; $('stage').hidden = false;
+  renderList(); show(0);
+}
+
+function autosaveKey() { return 'outline-review:' + st.items.map(i => i.image_sha256 + i.model_sha256).join('').slice(0, 64) + ':' + st.items.length; }
+function autosave() { try { localStorage.setItem(autosaveKey(), JSON.stringify(record())); } catch (e) { /* storage full or blocked: export still works */ } }
+function restoreAutosave() { const raw = localStorage.getItem(autosaveKey()); if (raw) applyRecord(JSON.parse(raw), true); }
+
+function record() {
+  return { tool: TOOL_VERSION, reader: $('reader').value.trim(), saved_at: new Date().toISOString(),
+           items: st.items.map(({ image_id, image_sha256, model_sha256, status, note }) => ({ image_id, image_sha256, model_sha256, status, note })),
+           change_log: st.audit };
+}
+
+function applyRecord(rec, quiet) {
+  let matched = 0, stale = 0;
+  for (const r of rec.items || []) {
+    const it = st.byId.get(r.image_id);
+    if (!it) continue;
+    if (r.image_sha256 !== it.image_sha256 || r.model_sha256 !== it.model_sha256) { stale++; continue; }
+    if (!STATUSES.includes(r.status)) continue;
+    it.status = r.status; it.note = r.note || ''; matched++;
+  }
+  st.audit = Array.isArray(rec.change_log) ? rec.change_log : [];
+  if (rec.reader && !$('reader').value) $('reader').value = rec.reader;
+  if (!quiet || stale) alert(`Restored ${matched} decision(s).` + (stale ? ` ${stale} skipped: the image or mask file changed since then.` : ''));
+}
+
+function visible() { const f = $('filter').value; return st.items.map((it, i) => [it, i]).filter(([it]) => f === 'all' || it.status === f); }
+
+function renderList() {
+  const list = $('list'); list.textContent = '';
+  for (const [it, i] of visible()) {
+    const b = document.createElement('button');
+    b.className = i === st.cur ? 'active' : '';
+    b.innerHTML = `<span></span><span class="pill ${it.status}">${it.status.replace('_', ' ')}</span>`;
+    b.firstChild.textContent = it.image_id;
+    b.onclick = () => show(i);
+    list.appendChild(b);
+  }
+  const done = st.items.filter(i => i.status !== 'pending').length;
+  $('progress').textContent = `${done} of ${st.items.length} reviewed`;
+}
+
+async function loadBitmap(file) { return createImageBitmap(file); }
+
+async function show(i) {
+  if (i < 0 || i >= st.items.length) return;
+  saveNote();
+  st.cur = i; const it = st.items[i];
+  const img = await loadBitmap(it.image);
+  const c = $('img'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0);
+  const o = $('overlay'); o.width = img.width; o.height = img.height;
+  const ctx = o.getContext('2d'); ctx.clearRect(0, 0, o.width, o.height);
+  if ($('showModel').checked) await drawOutline(ctx, it.model, [255, 40, 40]);
+  if ($('showRef').checked && it.reference) await drawOutline(ctx, it.reference, [0, 224, 0]);
+  $('title').textContent = `${it.image_id} (${i + 1}/${st.items.length})`;
+  $('note').value = it.note;
+  $('hash').textContent = `image sha256 ${it.image_sha256.slice(0, 12)}..., mask ${it.model_sha256.slice(0, 12)}...` + (it.reference ? '' : ' (no reference)');
+  document.querySelectorAll('.decisions button').forEach(b => b.classList.toggle('on', b.dataset.s === it.status));
+  renderList(); renderLog();
+}
+
+async function drawOutline(ctx, file, rgb) {
+  const bmp = await loadBitmap(file);
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  const tmp = new OffscreenCanvas(w, h); const t = tmp.getContext('2d');
+  t.drawImage(bmp, 0, 0, w, h);
+  const src = t.getImageData(0, 0, w, h).data;
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4] > 0;
+  const out = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!on(x, y)) continue;
+    if (on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1)) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const k = (yy * w + xx) * 4; out.data[k] = rgb[0]; out.data[k + 1] = rgb[1]; out.data[k + 2] = rgb[2]; out.data[k + 3] = 255;
+    }
+  }
+  const layer = new OffscreenCanvas(w, h); layer.getContext('2d').putImageData(out, 0, 0);
+  ctx.drawImage(layer, 0, 0);
+}
+
+function saveNote() {
+  const it = st.items[st.cur]; if (!it) return;
+  const note = $('note').value;
+  if (note !== it.note) { log(it, it.status, it.status, it.note, note); it.note = note; autosave(); }
+}
+
+function log(it, from, to, noteFrom, noteTo) {
+  st.audit.push({ at: new Date().toISOString(), reader: $('reader').value.trim(), image_id: it.image_id,
+                  image_sha256: it.image_sha256, from, to, note_before: noteFrom, note_after: noteTo });
+}
+
+function decide(status) {
+  const it = st.items[st.cur]; if (!it) return;
+  if (!$('reader').value.trim()) { alert('Enter a reader name or initials first.'); $('reader').focus(); return; }
+  const note = $('note').value;
+  st.undo.push({ i: st.cur, status: it.status, note: it.note });
+  log(it, it.status, status, it.note, note);
+  it.status = status; it.note = note;
+  autosave();
+  const next = st.items.findIndex((x, j) => j > st.cur && x.status === 'pending');
+  show(next >= 0 ? next : st.cur);
+}
+
+function undoLast() {
+  const u = st.undo.pop(); if (!u) return;
+  const it = st.items[u.i];
+  log(it, it.status, u.status, it.note, u.note);
+  st.audit[st.audit.length - 1].undo = true;
+  it.status = u.status; it.note = u.note; autosave(); show(u.i);
+}
+
+function renderLog() {
+  $('log').textContent = st.audit.slice(-30).reverse()
+    .map(a => `${a.at.slice(0, 19)}Z ${a.reader || '?'} ${a.image_id}: ${a.from} -> ${a.to}${a.undo ? ' (undo)' : ''}${a.note_after !== a.note_before ? ' [note]' : ''}`).join('\n');
+}
+
+function exportJson() {
+  saveNote();
+  const blob = new Blob([JSON.stringify(record(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `review_${($('reader').value.trim() || 'reader').replace(/\W+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+$('folder').onchange = e => openFolder([...e.target.files]);
+$('resume').onchange = async e => { const f = e.target.files[0]; if (!f || !st.items.length) { alert('Open the folder first.'); return; } applyRecord(JSON.parse(await f.text()), false); autosave(); show(Math.max(0, st.cur)); };
+$('export').onclick = exportJson;
+$('filter').onchange = renderList;
+$('showModel').onchange = () => show(st.cur);
+$('showRef').onchange = () => show(st.cur);
+document.querySelectorAll('.decisions button').forEach(b => b.onclick = () => decide(b.dataset.s));
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  const map = { '1': 'accepted', '2': 'needs_edit', '3': 'rejected', '4': 'uncertain' };
+  if (map[e.key]) decide(map[e.key]);
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') show(st.cur + 1);
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') show(st.cur - 1);
+  else if (e.key === 'm' || e.key === 'M') { $('showModel').checked = !$('showModel').checked; show(st.cur); }
+  else if (e.key === 'r' || e.key === 'R') { $('showRef').checked = !$('showRef').checked; show(st.cur); }
+  else if (e.key === 'z' || e.key === 'Z') undoLast();
+});
+window.__review = { st, record };  // for the browser test
+</script>
+</body>
+</html>

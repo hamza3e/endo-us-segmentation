@@ -1,0 +1,15 @@
+Data: GZUCMEMsdata, "Ultrasound Benchmark Dataset for Automatic Segmentation of Endometriotic Lesions",
+Liu J., Zhao C., Guo L., Wang Z., Cao L., Yan Y., Chen H., Liang X. Figshare (2026),
+doi:10.6084/m9.figshare.31927908, CC0 1.0. The images are not redistributed in this repository; a few appear in
+result figures, which CC0 permits.
+
+Arm B uses the model definitions and weight-loading code of MacDunno/TinyUSFM (Apache License 2.0), pinned at commit
+f3096e97da3814011c5f59176b5cc19b5477ac64, imported from a clone at run time (not vendored). Weights:
+USFM_latest.pth (openmedlab/USFM; the USFM project is under CC BY-NC 4.0, so this arm is for non-commercial
+research only) and TinyUSFM.pth (MacDunno/TinyUSFM). Cite: Jiao J. et al., USFM, Medical Image Analysis 2024.
+
+Arm C uses bowang-lab/MedSAM2 (Apache License 2.0), pinned at commit 332f30d420f1d1b08e2a79b3ae6a602458808383, with
+the checkpoint MedSAM2_latest.pt from huggingface.co/wanglab/MedSAM2. Cite: Ma J. et al., MedSAM2: Segment Anything
+in 3D Medical Images and Videos, arXiv:2504.03600 (2025).
+
+Arm A uses nnU-Net v2 (Apache License 2.0), nnunetv2==2.8.1. Cite: Isensee F. et al., nnU-Net, Nature Methods 2021.

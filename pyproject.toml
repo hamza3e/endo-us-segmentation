@@ -1,0 +1,36 @@
+[project]
+name = "endo-us-segmentation"
+version = "0.1.0"
+description = "Endometriosis lesion segmentation on public ultrasound: nnU-Net v2 against ultrasound foundation models and a box-prompted assistant."
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.0",
+  "pillow>=10.0",
+  "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8"]
+train = ["torch>=2.2", "torchvision>=0.17", "timm>=0.9"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eus"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+extend-exclude = ["notebooks", "tool"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

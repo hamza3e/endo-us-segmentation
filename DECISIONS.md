@@ -119,3 +119,8 @@ sha256 12d04935... Frozen after the data checks and splits, before any full trai
 - The description of failure cases in README comes from looking at `results/failures.png` (author and Claude Code),
   not from a metric. Checked by eye: five of six worst trained-model cases include a second unlabelled dark region.
   A count over all test images was not made, so it is stated for the worst cases only.
+
+## D17. Clean-up before publishing (11 Dec 2026)
+- Removed `notebooks/colab_nnunet.ipynb` (the second-server notebook): Colab allowed only one server, so it was never
+  used. All runs come from `notebooks/colab_run.ipynb`.
+- Added MODEL_CARD.md. Commits use the GitHub no-reply address.

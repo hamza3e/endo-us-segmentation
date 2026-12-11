@@ -86,6 +86,6 @@ GPU runs: `notebooks/colab_run.ipynb` (Colab, data and runs on Google Drive), th
 `python -m eus.report <dataset_root> runs results`.
 
 ## Files
-[DECISIONS.md](DECISIONS.md) (what Claude Code proposed, what I checked, what changed), [DATA_CARD.md](DATA_CARD.md),
+[MODEL_CARD.md](MODEL_CARD.md), [DECISIONS.md](DECISIONS.md) (what Claude Code proposed, what I checked, what changed), [DATA_CARD.md](DATA_CARD.md),
 [EVAL_STANDARD.md](EVAL_STANDARD.md) (one page for multi-hospital ultrasound projects), [SECURITY.md](SECURITY.md),
 [NOTICE](NOTICE) (data and model licences; the USFM weights are for non-commercial research).

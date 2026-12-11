@@ -97,3 +97,12 @@ sha256 12d04935... Frozen after the data checks and splits, before any full trai
   recorded, reference outline drawn, reader name enforced, zero network requests.
 - `eus.agreement`: Dice and HD95 between any two outline sets, binary STAPLE for three or more, and Cohen's kappa
   between two readers' decisions. Unit-tested on synthetic masks; no real second reader exists for this data.
+
+## D15. Full runs, 11 Dec 2026 (one Colab T4 server)
+- A100 and L4 were not available and Colab refused a second server, so all runs go through one T4 notebook in order:
+  arm C, arm B (USFM 25/50/100%, TinyUSFM 100%), then nnU-Net 100%, 50%, 25%.
+- Arm C finished on all 158 test images; arms B finished (TinyUSFM: 23 minutes). No test metric was looked at before
+  the nnU-Net runs started.
+- MedSAM2_latest.pt sha256 c92743b99f00d078bf32a3afcc38aaa9faf1c1692dffe3eaa7a90938c1991060 (Hugging Face, 11 Dec).
+- nnU-Net planned batch size 7 for the 25% dataset and 8 for 50% and 100% (its own planner, per dataset); patch
+  512 x 768 for all three. nnU-Net used torch.compile on this server.

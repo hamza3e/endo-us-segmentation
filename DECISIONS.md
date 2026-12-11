@@ -106,3 +106,16 @@ sha256 12d04935... Frozen after the data checks and splits, before any full trai
 - MedSAM2_latest.pt sha256 c92743b99f00d078bf32a3afcc38aaa9faf1c1692dffe3eaa7a90938c1991060 (Hugging Face, 11 Dec).
 - nnU-Net planned batch size 7 for the 25% dataset and 8 for 50% and 100% (its own planner, per dataset); patch
   512 x 768 for all three. nnU-Net used torch.compile on this server.
+
+## D16. Results and what was not run (11 Dec 2026)
+- nnunet_f100 was trained in two sessions: the Colab server disconnected after epoch 51, and the run continued from
+  nnU-Net's own checkpoint at epoch 50 (`--c`, logic in the notebook). run.json records 123 minutes for the second
+  session, which matches 50 epochs at about 150 s.
+- nnunet_f50 and nnunet_f25 were not run: each needs about 4 hours on a T4 and the author chose to stop after a second
+  disconnect. This is a gap against protocol v1 (question 2 compares USFM and nnU-Net at 25% and 50%). README says
+  question 2 is only half answered; nothing is inferred about nnU-Net at those fractions.
+- Scored once on Colab (`eus.report`), downloaded, and copied to `results/` unchanged: results.md, summary.csv,
+  per_image.csv, label_efficiency.png, failures.png. Model weights and predictions stay outside git.
+- The description of failure cases in README comes from looking at `results/failures.png` (author and Claude Code),
+  not from a metric. Checked by eye: five of six worst trained-model cases include a second unlabelled dark region.
+  A count over all test images was not made, so it is stated for the worst cases only.

@@ -4,8 +4,8 @@ Can a model outline endometriosis lesions on transvaginal ultrasound, how much l
 one-box assistant speed up the outlining that a new multi-hospital dataset needs? Tested on a public dataset of 762
 images from 214 patients. Research prototype, not for clinical use.
 
-> **Status (11 Dec 2026): protocol frozen, all three arms tested on small smoke runs; full runs pending.** No result
-> numbers yet. Numbers will appear here only from `eus.report` on the full runs.
+> **Status (11 Dec 2026):** full runs scored for all three arms. nnU-Net was trained on 100% of the training
+> patients only; its 25% and 50% runs did not fit the GPU time available (see DECISIONS D16).
 
 ## In plain words
 Three ways to outline a lesion are compared on the same patients:
@@ -39,7 +39,43 @@ Frozen in [PROTOCOL.md](PROTOCOL.md) before any full training (sha256 in `PROTOC
   differences on the same images.
 
 ## Results
-Pending full runs.
+Locked test set: 158 images from 43 patients. Mean Dice with 95% intervals from resampling test patients
+(`results/results.md`, made by `eus.report`).
+
+| Run | Training patients | Dice | HD95 (px) | Lesion found (Dice > 0.5) |
+|---|---|---|---|---|
+| A: nnU-Net v2 | 100% | 0.915 [0.891, 0.935] | 29.4 [20.6, 39.7] | 99% |
+| B: USFM, fine-tuned | 100% | 0.908 [0.881, 0.931] | 33.1 [24.0, 44.7] | 97% |
+| B: USFM, fine-tuned | 50% | 0.906 [0.884, 0.926] | 33.9 [24.1, 45.7] | 98% |
+| B: USFM, fine-tuned | 25% | 0.898 [0.872, 0.920] | 36.4 [26.5, 48.3] | 96% |
+| B2: TinyUSFM, fine-tuned | 100% | 0.898 [0.872, 0.920] | 37.0 [26.6, 50.0] | 99% |
+| C: MedSAM2, one box per lesion | none | 0.905 [0.893, 0.916] | 24.4 [20.1, 29.0] | 99% |
+
+Paired differences in Dice on the same images: USFM minus nnU-Net -0.007 [-0.025, +0.013]; TinyUSFM minus nnU-Net
+-0.017 [-0.032, -0.003]; MedSAM2 minus nnU-Net -0.010 [-0.030, +0.013].
+
+What this says, by the rules written in the protocol before the runs:
+- **Question 1.** No clear difference between the ultrasound foundation model and nnU-Net with all training patients.
+  The smaller TinyUSFM is slightly below nnU-Net.
+- **Question 2.** Only half answered. USFM trained on a quarter of the patients (37) reached 0.898, against 0.908 with
+  all 145; that difference was not tested. The matching nnU-Net runs were not done, so the comparison the question
+  asks for is open.
+- **Question 3.** With one box per lesion and no training on these data, MedSAM2 comes within a point of nnU-Net and
+  has the smallest boundary errors (HD95), because the box keeps it away from other structures. The boxes here are
+  made from the clinicians' outlines, so this is an upper bound for a person drawing boxes, not a ranking of models.
+
+![Dice by share of training patients](results/label_efficiency.png)
+
+### Where the models fail
+`results/failures.png` shows the three worst test images for nnU-Net, USFM and MedSAM2 (clinicians' outline green,
+model red). In five of the six worst cases of the two trained models, the model outlined a second dark, cyst-like
+region that the clinicians did not outline, next to or instead of the measured lesion. Whether that region is
+another endometrioma left unlabelled or a different structure (a follicle, bowel, fluid) needs a gynaecologist; the
+review page is built for that question. MedSAM2's worst cases are disagreements about the edge inside the box.
+
+Limits: one hospital group in China, almost only ovarian endometriomas, no device or hospital per image, a single
+outline per lesion (no second reader), boxes for MedSAM2 taken from the truth.
+
 
 ## Reproduce
 ```

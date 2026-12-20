@@ -6,7 +6,7 @@ Research prototype. Not for clinical use. No model weights are released here; th
 ## Models
 | Run | What it is | Trained here on |
 |---|---|---|
-| nnunet_f100 | nnU-Net v2 2.8.1, 2D, 100 epochs, fold `all` | 145 patients, 518 images |
+| nnunet_f25 / f50 / f100 | nnU-Net v2 2.8.1, 2D, 100 epochs, fold `all` | 37 / 73 / 145 patients |
 | usfm_f25 / f50 / f100 | USFM weights in TinyUSFM's `USFM_Seg` network, fine-tuned 100 epochs at 224 x 224 | 37 / 73 / 145 patients |
 | tinyusfm_f100 | TinyUSFM, fine-tuned the same way | 145 patients |
 | medsam2_box | MedSAM2 (MedSAM2_latest), one box per lesion, no training on these data | none |
@@ -32,7 +32,6 @@ between A, B and C are small and mostly within the intervals.
   lesion. Whether that is an unlabelled lesion or a different structure needs a clinician.
 - On-screen calipers and measurements stay in the images and may act as a shortcut (DECISIONS D12).
 - MedSAM2's boxes are made from the clinicians' outlines, so its numbers are an upper bound for real use.
-- nnU-Net at 25% and 50% of the training patients was not run (DECISIONS D16).
 
 ## Licences
 USFM and TinyUSFM weights are for non-commercial research; MedSAM2 and nnU-Net under their own licences. See

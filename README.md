@@ -4,8 +4,8 @@ Can a model outline endometriosis lesions on transvaginal ultrasound, how much l
 one-box assistant speed up the outlining that a new multi-hospital dataset needs? Tested on a public dataset of 762
 images from 214 patients. Research prototype, not for clinical use.
 
-> **Status (11 Dec 2026):** full runs scored for all three arms. nnU-Net was trained on 100% of the training
-> patients only; its 25% and 50% runs did not fit the GPU time available (see DECISIONS D16).
+> **Status (20 Dec 2026):** all eight planned runs across arms A, B, B2 and C are scored on the locked test set.
+> `nnunet_f25` and `nnunet_f50` were completed later on Colab and added to the report (see DECISIONS D18).
 
 ## In plain words
 Three ways to outline a lesion are compared on the same patients:
@@ -45,24 +45,27 @@ Locked test set: 158 images from 43 patients. Mean Dice with 95% intervals from 
 | Run | Training patients | Dice | HD95 (px) | Lesion found (Dice > 0.5) |
 |---|---|---|---|---|
 | A: nnU-Net v2 | 100% | 0.915 [0.891, 0.935] | 29.4 [20.6, 39.7] | 99% |
+| A: nnU-Net v2 | 50% | 0.912 [0.884, 0.934] | 32.4 [21.9, 46.3] | 97% |
+| A: nnU-Net v2 | 25% | 0.892 [0.858, 0.922] | 39.3 [29.7, 49.1] | 96% |
 | B: USFM, fine-tuned | 100% | 0.908 [0.881, 0.931] | 33.1 [24.0, 44.7] | 97% |
 | B: USFM, fine-tuned | 50% | 0.906 [0.884, 0.926] | 33.9 [24.1, 45.7] | 98% |
 | B: USFM, fine-tuned | 25% | 0.898 [0.872, 0.920] | 36.4 [26.5, 48.3] | 96% |
 | B2: TinyUSFM, fine-tuned | 100% | 0.898 [0.872, 0.920] | 37.0 [26.6, 50.0] | 99% |
 | C: MedSAM2, one box per lesion | none | 0.905 [0.893, 0.916] | 24.4 [20.1, 29.0] | 99% |
 
-Paired differences in Dice on the same images: USFM minus nnU-Net -0.007 [-0.025, +0.013]; TinyUSFM minus nnU-Net
--0.017 [-0.032, -0.003]; MedSAM2 minus nnU-Net -0.010 [-0.030, +0.013].
+Paired differences in Dice on the same images: USFM minus nnU-Net at 25% +0.006 [-0.013, +0.023], at 50% -0.006
+[-0.021, +0.010], at 100% -0.007 [-0.025, +0.013]; TinyUSFM minus nnU-Net -0.017 [-0.032, -0.003]; MedSAM2 minus
+nnU-Net -0.010 [-0.030, +0.013].
 
-What this says, by the rules written in the protocol before the runs:
-- **Question 1.** No clear difference between the ultrasound foundation model and nnU-Net with all training patients.
-  The smaller TinyUSFM is slightly below nnU-Net.
-- **Question 2.** Only half answered. USFM trained on a quarter of the patients (37) reached 0.898, against 0.908 with
-  all 145; that difference was not tested. The matching nnU-Net runs were not done, so the comparison the question
-  asks for is open.
+By the interpretation rules written in `PROTOCOL.md` before training:
+- **Question 1.** With all training patients, there is no clear difference between USFM and nnU-Net. TinyUSFM is
+  slightly below nnU-Net.
+- **Question 2.** At 25% and 50% of the training patients (37 and 73 patients), there is no clear difference between
+  USFM and nnU-Net either. USFM is +0.006 higher at 25% and -0.006 lower at 50%; both 95% intervals include zero.
+  With 43 test patients, differences of one or two Dice points remain inconclusive, as expected in the protocol.
 - **Question 3.** With one box per lesion and no training on these data, MedSAM2 comes within a point of nnU-Net and
-  has the smallest boundary errors (HD95), because the box keeps it away from other structures. The boxes here are
-  made from the clinicians' outlines, so this is an upper bound for a person drawing boxes, not a ranking of models.
+  has the smallest boundary errors (HD95), because the box keeps it away from other structures. The boxes are made
+  from the clinicians' outlines, so this is an upper bound for a person drawing boxes.
 
 ![Dice by share of training patients](results/label_efficiency.png)
 

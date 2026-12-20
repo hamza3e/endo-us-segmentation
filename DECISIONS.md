@@ -124,3 +124,13 @@ sha256 12d04935... Frozen after the data checks and splits, before any full trai
 - Removed `notebooks/colab_nnunet.ipynb` (the second-server notebook): Colab allowed only one server, so it was never
   used. All runs come from `notebooks/colab_run.ipynb`.
 - Added MODEL_CARD.md. Commits use the GitHub no-reply address.
+
+## D18. Remaining nnU-Net runs completed (20 Dec 2026)
+- `nnunet_f50` (dataset 502, 138.7 min this session) and `nnunet_f25` (dataset 501, 115.6 min this session) were run
+  in `notebooks/colab_run.ipynb` under the same frozen protocol (`protocol_sha256` `12d04935...`, `smoke: false`),
+  each producing all 158 test-image predictions.
+- Downloaded from Drive, placed next to the six earlier runs outside git, and scored locally with `eus.report`
+  across all eight runs. The report files in `results/` were replaced with this eight-run output.
+- Question 2 is now tested at both fractions (25% and 50%). Both paired differences have 95% intervals spanning zero
+  (`+0.006 [-0.013, +0.023]` and `-0.006 [-0.021, +0.010]`). The earlier failure gallery picked the exact same nine
+  images (`nnunet_f100`, `usfm_f100`, `medsam2_box`).
